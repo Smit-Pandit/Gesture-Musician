@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 import unittest
 
-from air_instruments.multiplayer.server import order_hands_for_instrument
+from air_instruments.multiplayer.server import normalize_instrument, order_hands_for_instrument
 
 
 def hand_at(wrist_x: float):
@@ -25,6 +25,12 @@ class InstrumentSlotTests(unittest.TestCase):
 
     def test_no_detected_hands(self):
         self.assertEqual(order_hands_for_instrument([], "piano"), [])
+
+    def test_every_browser_instrument_is_kept(self):
+        for name in ("piano", "guitar", "octapad"):
+            self.assertEqual(normalize_instrument(name), name)
+        self.assertEqual(normalize_instrument("kazoo"), "piano")
+        self.assertEqual(normalize_instrument(None), "piano")
 
     def test_guitar_major_and_minor_note_counts(self):
         from air_instruments.config import GUITAR_MAJOR_NOTES, GUITAR_MINOR_NOTES, GUITAR_PLAYING_FINGERS, PIANO_LEFT_NOTES, PIANO_RIGHT_NOTES

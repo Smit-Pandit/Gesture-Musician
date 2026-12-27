@@ -7,7 +7,7 @@ const localState = $('local-state'), remoteState = $('remote-state');
 const localGesture = $('local-gesture'), remoteGesture = $('remote-gesture');
 const instrumentSelect = $('instrument'), noteKeys = $('note-keys');
 const soundStatus = $('sound-status'), instrumentHint = $('instrument-hint');
-let ws, pc, localStream, peerId, joined = false, trackingReady = false, lastFrameSend = 0, isFrameInFlight = false;
+let ws, pc, localStream, joined = false, trackingReady = false, lastFrameSend = 0, isFrameInFlight = false;
 let selectedInstrument = instrumentSelect.value || 'piano';
 let audioContext = null, masterGain = null;
 const previousGestureStates = new Map();
@@ -668,8 +668,10 @@ function processGestureAudio(source, hands, slots, instrument) {
       });
     }
 
-    for (const slot of ['left', 'right']) {
-      if (!presentSlots.has(slot)) {
+    // Forget fingers of hands that left the frame, or their return would count as a hit
+    for (const slot of ['left', 'right', 'single']) {
+      const isPresent = slot === 'single' ? isSingleHand : (!isSingleHand && presentSlots.has(slot));
+      if (!isPresent) {
         const prefix = `${source}|octapad|${slot}|`;
         for (const key of [...previousGestureStates.keys()]) if (key.startsWith(prefix)) previousGestureStates.delete(key);
         for (const key of [...lastNoteAt.keys()]) if (key.startsWith(prefix)) lastNoteAt.delete(key);
@@ -847,7 +849,7 @@ async function createPeer() {
 }
 async function handleSignal(data) {
   if (data.type === 'joined') {
-    peerId = data.peer_id; joined = true;
+    joined = true;
     setState(localState, 'In room ' + data.room);
     status(`Joined room ${data.room}. ${data.players}/2 players connected.`);
   } else if (data.type === 'peer-available') {
@@ -896,7 +898,7 @@ async function handleSignal(data) {
     if (pc) { pc.close(); pc = null; }
     status('Opponent disconnected. They can rejoin the room.');
   } else if (data.type === 'error') {
-    status(data.message); joinBtn.disabled = false;
+    leaveRoom(data.message);
   }
 }
 function friendlyCameraError(error) {
@@ -905,6 +907,26 @@ function friendlyCameraError(error) {
   if (error && error.name === 'NotFoundError') return 'No webcam found. Connect a camera and try again.';
   if (error && error.name === 'NotReadableError') return 'Webcam is busy. Close Camera/Zoom/Teams and try again.';
   return 'Could not start camera: ' + (error?.message || error?.name || 'unknown error');
+}
+// Stop the camera and connections so the player can join again
+function leaveRoom(message) {
+  joined = false;
+  isFrameInFlight = false;
+  trackingReady = false;
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  if (pc) { pc.close(); pc = null; }
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  localVideo.srcObject = null;
+  remoteVideo.srcObject = null;
+  localOverlayCtx.clearRect(0, 0, localOverlay.width, localOverlay.height);
+  clearGestureSource('local');
+  clearGestureSource('remote');
+  localGesture.textContent = 'Waiting for camera';
+  remoteGesture.textContent = 'Waiting for player';
+  setState(localState, 'Not connected');
+  setState(remoteState, 'Waiting');
+  joinBtn.disabled = false;
+  status(message);
 }
 async function joinRoom() {
   if (joined) return;
@@ -922,8 +944,7 @@ async function joinRoom() {
     ws = new WebSocket(`${scheme}://${location.host}/ws`);
     ws.onopen = () => send({type:'join', room});
     ws.onmessage = async (event) => { try { await handleSignal(JSON.parse(event.data)); } catch (e) { console.error(e); status('Connection negotiation error: ' + e.message); } };
-    ws.onerror = () => status('WebSocket connection failed. Check that the server is running.');
-    ws.onclose = () => { joined = false; joinBtn.disabled = false; if (pc) {pc.close(); pc=null;} };
+    ws.onclose = () => leaveRoom('Disconnected from the game server. Press Join room to reconnect.');
   } catch (e) {
     console.error(e); status(friendlyCameraError(e)); joinBtn.disabled = false;
     if (localStream) { localStream.getTracks().forEach(t=>t.stop()); localStream = null; }

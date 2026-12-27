@@ -1,35 +1,31 @@
-# Python environments and cache
-.venv/
-venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
-
-# Downloaded model and temporary download
-assets/models/*.task
-assets/models/*.part
-
-# Editor and OS files
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
 # Python virtual environments
 .venv/
 venv/
 env/
 ENV/
 
-# Python cache / compiled files
+# Python bytecode and cache
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
 
-# Test and coverage artifacts
+# Test, type-check, and coverage output
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
 .coverage.*
 htmlcov/
+.tox/
+.nox/
+
+# Packaging and build output
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
 
 # Local environment variables and secrets
 .env
@@ -38,24 +34,22 @@ htmlcov/
 *.pem
 *.key
 
-# Logs and runtime files
+# Runtime files
 *.log
 *.pid
+*.prof
 
-# Downloaded MediaPipe model (re-downloads automatically on first run)
+# MediaPipe model and interrupted download
 assets/models/*.task
 assets/models/*.part
 
-# Build / packaging output
-build/
-dist/
-*.egg-info/
-
-# IDE settings
+# IDE and editor settings
 .vscode/
 .idea/
+*.swp
+*~
 
-# OS files
+# Operating-system metadata
 .DS_Store
 Thumbs.db
 Desktop.ini

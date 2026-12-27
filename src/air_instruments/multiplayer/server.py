@@ -15,6 +15,11 @@ PEER_TRACKERS = {}
 PEER_TRACKER_ERRORS = {}
 
 
+def normalize_instrument(name):
+    """Return a browser instrument the server knows, falling back to piano."""
+    return name if name in ("guitar", "octapad") else "piano"
+
+
 def order_hands_for_instrument(hand_landmarks, instrument):
     """Return (landmark_index, slot) pairs for the selected browser instrument.
 
@@ -75,8 +80,7 @@ def process_tracking_frame(peer_id, frame_data, instrument="piano"):
         }
         PEER_TRACKERS[peer_id] = state
 
-    if instrument not in ("guitar", "octapad"):
-        instrument = "piano"
+    instrument = normalize_instrument(instrument)
     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
     result = state['engine'].detect(rgb)
     detections = list(result.hand_landmarks or [])
@@ -159,8 +163,9 @@ async def websocket_handler(request):
                 if peer_id in PEER_TRACKER_ERRORS:
                     continue
                 try:
-                    instrument = "guitar" if data.get("instrument") == "guitar" else "piano"
-                    tracking_result = await asyncio.to_thread(process_tracking_frame, peer_id, data.get("frame"), instrument)
+                    tracking_result = await asyncio.to_thread(
+                        process_tracking_frame, peer_id, data.get("frame"), data.get("instrument")
+                    )
                     if tracking_result is None:
                         continue
                     await ws.send_json({"type": "tracked-result", **tracking_result})
